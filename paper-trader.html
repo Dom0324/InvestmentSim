@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paper Trader</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --accent: #00e5a0;
+    --accent2: #7b61ff;
+    --red: #ff4d6a;
+    --green: #00e5a0;
+    --text: #e8e8f0;
+    --muted: #666680;
+    --card-glow: 0 0 40px rgba(0,229,160,0.04);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* Grid noise background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.9);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 18px;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+  }
+  .logo span { color: var(--text); }
+  .header-stats {
+    display: flex; gap: 16px; align-items: center;
+    flex-wrap: wrap;
+  }
+  .hstat { text-align: right; }
+  .hstat-label { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: 1px; }
+  .hstat-value { font-size: 15px; font-weight: 500; }
+
+  /* ─── MAIN LAYOUT ─── */
+  main {
+    position: relative; z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 16px 60px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: var(--card-glow);
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 11px;
+    text-transform: uppercase; letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* ─── PORTFOLIO SUMMARY ─── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+  }
+  .summary-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .summary-item-label { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .summary-item-value { font-size: 20px; font-weight: 500; font-family: 'Syne', sans-serif; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+
+  /* ─── ALLOCATION BAR ─── */
+  .alloc-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+    margin: 12px 0 4px;
+  }
+  .alloc-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+  .alloc-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+
+  /* ─── SEARCH & BUY ─── */
+  .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type="text"], input[type="number"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); }
+  .ticker-input { flex: 1; min-width: 100px; text-transform: uppercase; }
+  .shares-input { width: 90px; }
+  .amount-input { width: 110px; }
+
+  button {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 12px;
+    letter-spacing: 0.5px;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+  button:hover { opacity: 0.85; }
+  button:active { transform: scale(0.97); }
+  button.sec {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.danger {
+    background: transparent;
+    color: var(--red);
+    border: 1px solid var(--red);
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+
+  /* ─── QUOTE RESULT ─── */
+  .quote-box {
+    display: none;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-top: 12px;
+    animation: fadeIn 0.2s ease;
+  }
+  .quote-box.visible { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .quote-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; }
+  .quote-ticker { color: var(--accent); font-size: 11px; }
+  .quote-price { font-size: 22px; font-weight: 500; }
+  .quote-change { font-size: 11px; }
+  .buy-section { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* ─── HOLDINGS TABLE ─── */
+  .holdings { width: 100%; border-collapse: collapse; }
+  .holdings th {
+    color: var(--muted); font-size: 9px; text-transform: uppercase;
+    letter-spacing: 1px; padding: 0 8px 10px; text-align: right;
+    border-bottom: 1px solid var(--border);
+  }
+  .holdings th:first-child { text-align: left; }
+  .holdings td {
+    padding: 12px 8px;
+    border-bottom: 1px solid rgba(42,42,58,0.5);
+    text-align: right;
+    vertical-align: middle;
+  }
+  .holdings td:first-child { text-align: left; }
+  .holdings tr:last-child td { border-bottom: none; }
+  .holdings tr { transition: background 0.15s; }
+  .holdings tr:hover td { background: rgba(255,255,255,0.02); }
+  .hold-ticker { color: var(--accent); font-weight: 500; font-size: 14px; display: block; }
+  .hold-name { color: var(--muted); font-size: 10px; }
+  .stale { opacity: 0.5; }
+
+  /* ─── HISTORY ─── */
+  .history-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 11px;
+    gap: 8px;
+  }
+  .history-item .badge {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 9px;
+    padding: 2px 7px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .badge.buy { background: rgba(0,229,160,0.15); color: var(--green); }
+  .badge.sell { background: rgba(255,77,106,0.15); color: var(--red); }
+  .badge.deposit { background: rgba(123,97,255,0.15); color: var(--accent2); }
+  .history-detail { flex: 1; color: var(--muted); }
+  .history-amt { font-weight: 500; }
+  .history-date { color: var(--muted); font-size: 10px; flex-shrink: 0; }
+
+  /* ─── EMPTY STATES ─── */
+  .empty { color: var(--muted); text-align: center; padding: 28px; font-size: 12px; }
+
+  /* ─── STATUS / TOAST ─── */
+  #toast {
+    position: fixed; bottom: 24px; right: 20px; z-index: 999;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 12px;
+    max-width: 280px;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: transform 0.3s, opacity 0.3s;
+    pointer-events: none;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.ok { border-color: var(--green); color: var(--green); }
+  #toast.err { border-color: var(--red); color: var(--red); }
+
+  /* ─── MISC ─── */
+  @keyframes fadeIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+  .spin { display: inline-block; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .refresh-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 4px; }
+  .refresh-btn:hover { color: var(--accent); }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-header .card-title { margin-bottom: 0; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+  .note { color: var(--muted); font-size: 10px; line-height: 1.6; }
+  .allowance-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 10px 14px;
+    outline: none;
+    cursor: pointer;
+  }
+  select:focus { border-color: var(--accent); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 500px) { .two-col { grid-template-columns: 1fr; } }
+  .small-label { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  table { font-variant-numeric: tabular-nums; }
+  .gain-bar-wrap { height: 3px; background: var(--border); border-radius: 2px; margin-top: 4px; width: 60px; display: inline-block; }
+  .gain-bar { height: 100%; border-radius: 2px; }
+  .loading-row td { color: var(--muted); text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Paper<span>Trader</span></div>
+  <div class="header-stats">
+    <div class="hstat">
+      <div class="hstat-label">Portfolio</div>
+      <div class="hstat-value" id="hdr-total">—</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Cash</div>
+      <div class="hstat-value" id="hdr-cash">—</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-label">Total G/L</div>
+      <div class="hstat-value" id="hdr-gl">—</div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- PORTFOLIO SUMMARY -->
+  <div class="card">
+    <div class="card-title">Portfolio Overview</div>
+    <div class="summary-grid">
+      <div class="summary-item">
+        <div class="summary-item-label">Market Value</div>
+        <div class="summary-item-value" id="s-market">$0.00</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-item-label">Cash Available</div>
+        <div class="summary-item-value" id="s-cash">$0.00</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-item-label">Total Invested</div>
+        <div class="summary-item-value" id="s-invested">$0.00</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-item-label">Unrealized G/L</div>
+        <div class="summary-item-value" id="s-gl">$0.00</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-item-label">Total Deposited</div>
+        <div class="summary-item-value" id="s-deposited">$0.00</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-item-label">Return</div>
+        <div class="summary-item-value" id="s-return">0.00%</div>
+      </div>
+    </div>
+
+    <div class="alloc-bar"><div class="alloc-fill" id="alloc-bar" style="width:0%"></div></div>
+    <div class="alloc-labels">
+      <span id="alloc-invested-pct">0% invested</span>
+      <span id="alloc-cash-pct">100% cash</span>
+    </div>
+  </div>
+
+  <!-- ALLOWANCE SETTINGS -->
+  <div class="card">
+    <div class="card-title">💰 Monthly Allowance</div>
+    <div class="two-col">
+      <div>
+        <div class="small-label">Amount per period</div>
+        <div class="allowance-row">
+          <input type="number" id="allowance-amt" value="300" min="1" style="width:110px">
+          <select id="allowance-freq">
+            <option value="monthly">Monthly</option>
+            <option value="weekly">Weekly</option>
+            <option value="biweekly">Bi-weekly</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <div class="small-label">Actions</div>
+        <div class="allowance-row">
+          <button onclick="depositAllowance()">+ Deposit Now</button>
+          <button class="sec" onclick="saveSettings()">Save</button>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:10px">
+      <p class="note">Next scheduled: <span id="next-deposit">—</span> &nbsp;|&nbsp; Last deposit: <span id="last-deposit">never</span></p>
+    </div>
+  </div>
+
+  <!-- SEARCH & TRADE -->
+  <div class="card">
+    <div class="card-title">🔍 Look Up & Trade</div>
+    <div class="search-row">
+      <input type="text" class="ticker-input" id="ticker-in" placeholder="AAPL, VOO, BTC-USD…" maxlength="12">
+      <button onclick="lookupTicker()">Look Up</button>
+    </div>
+    <div class="quote-box" id="quote-box">
+      <div>
+        <div class="quote-name" id="q-name">—</div>
+        <div class="quote-ticker" id="q-ticker">—</div>
+        <div class="quote-price" id="q-price">—</div>
+        <div class="quote-change" id="q-change">—</div>
+      </div>
+      <div class="buy-section">
+        <div>
+          <div class="small-label">Shares</div>
+          <input type="number" class="shares-input" id="shares-in" placeholder="0" min="0.001" step="0.001">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;margin-top:14px">
+          <button onclick="executeTrade('buy')">Buy</button>
+          <button class="sec" onclick="executeTrade('sell')">Sell</button>
+        </div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px">⚡ Prices via Yahoo Finance (15-min delay). Crypto, ETFs, and stocks all supported.</p>
+  </div>
+
+  <!-- HOLDINGS -->
+  <div class="card">
+    <div class="section-header">
+      <div class="card-title">📊 Holdings</div>
+      <button class="refresh-btn" onclick="refreshPrices()" title="Refresh prices" id="refresh-btn">⟳</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="holdings">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Shares</th>
+            <th>Avg Cost</th>
+            <th>Price</th>
+            <th>Value</th>
+            <th>G/L</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="holdings-body">
+          <tr><td colspan="7" class="empty">No holdings yet. Look up a ticker to start.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TRANSACTION HISTORY -->
+  <div class="card">
+    <div class="section-header">
+      <div class="card-title">📋 Transaction History</div>
+      <button class="sec" style="font-size:10px;padding:6px 12px" onclick="if(confirm('Clear all data and reset?')) resetAll()">Reset All</button>
+    </div>
+    <div class="history-list" id="history-list">
+      <div class="empty">No transactions yet.</div>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'papertrader_v2';
+
+function defaultState() {
+  return {
+    cash: 0,
+    totalDeposited: 0,
+    holdings: {},       // { AAPL: { shares, avgCost, name } }
+    prices: {},         // { AAPL: { price, change, changePct, name, ts } }
+    history: [],
+    settings: { allowance: 300, freq: 'monthly' },
+    lastDeposit: null,
+  };
+}
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+  } catch(e) {}
+  return defaultState();
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+// ─── PRICE FETCHING ──────────────────────────────────────────────────────────
+// We use allorigins.win as a CORS proxy to fetch Yahoo Finance JSON
+async function fetchPrice(ticker) {
+  ticker = ticker.toUpperCase();
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=1d`;
+  const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+  const res = await fetch(proxy, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error('Network error');
+  const data = await res.json();
+  const parsed = JSON.parse(data.contents);
+  const q = parsed?.chart?.result?.[0];
+  if (!q) throw new Error('Ticker not found');
+  const meta = q.meta;
+  const price = meta.regularMarketPrice ?? meta.chartPreviousClose;
+  const prev = meta.previousClose ?? meta.chartPreviousClose;
+  const change = price - prev;
+  const changePct = prev ? (change / prev) * 100 : 0;
+  const name = meta.longName || meta.shortName || ticker;
+  return { price, change, changePct, name, ts: Date.now() };
+}
+
+// ─── LOOKUP ──────────────────────────────────────────────────────────────────
+let currentQuote = null;
+
+async function lookupTicker() {
+  const ticker = document.getElementById('ticker-in').value.trim().toUpperCase();
+  if (!ticker) return toast('Enter a ticker symbol', 'err');
+
+  const box = document.getElementById('quote-box');
+  box.className = 'quote-box visible';
+  document.getElementById('q-name').textContent = 'Loading…';
+  document.getElementById('q-ticker').textContent = ticker;
+  document.getElementById('q-price').textContent = '—';
+  document.getElementById('q-change').textContent = '—';
+
+  try {
+    const q = await fetchPrice(ticker);
+    currentQuote = { ticker, ...q };
+    document.getElementById('q-name').textContent = q.name;
+    document.getElementById('q-ticker').textContent = ticker;
+    document.getElementById('q-price').textContent = '$' + q.price.toFixed(2);
+    const sign = q.change >= 0 ? '+' : '';
+    const el = document.getElementById('q-change');
+    el.textContent = `${sign}${q.change.toFixed(2)} (${sign}${q.changePct.toFixed(2)}%) today`;
+    el.className = 'quote-change ' + (q.change >= 0 ? 'pos' : 'neg');
+    // cache
+    state.prices[ticker] = q;
+    saveState();
+  } catch(e) {
+    document.getElementById('q-name').textContent = 'Not found — check the symbol';
+    document.getElementById('q-name').style.color = 'var(--red)';
+    currentQuote = null;
+  }
+}
+
+document.getElementById('ticker-in').addEventListener('keydown', e => {
+  if (e.key === 'Enter') lookupTicker();
+});
+
+// ─── TRADE ───────────────────────────────────────────────────────────────────
+function executeTrade(action) {
+  if (!currentQuote) return toast('Look up a ticker first', 'err');
+  const shares = parseFloat(document.getElementById('shares-in').value);
+  if (!shares || shares <= 0) return toast('Enter valid share count', 'err');
+
+  const { ticker, price, name } = currentQuote;
+  const total = shares * price;
+
+  if (action === 'buy') {
+    if (total > state.cash) return toast(`Not enough cash (need $${total.toFixed(2)})`, 'err');
+    state.cash -= total;
+    if (!state.holdings[ticker]) {
+      state.holdings[ticker] = { shares: 0, avgCost: 0, name };
+    }
+    const h = state.holdings[ticker];
+    const oldTotal = h.shares * h.avgCost;
+    h.shares += shares;
+    h.avgCost = (oldTotal + total) / h.shares;
+    h.name = name;
+    addHistory('buy', ticker, shares, price);
+    toast(`Bought ${shares} ${ticker} @ $${price.toFixed(2)}`, 'ok');
+  } else {
+    const h = state.holdings[ticker];
+    if (!h || h.shares < shares) return toast(`Not enough shares (have ${h ? h.shares.toFixed(3) : 0})`, 'err');
+    h.shares -= shares;
+    state.cash += total;
+    if (h.shares < 0.0001) delete state.holdings[ticker];
+    addHistory('sell', ticker, shares, price);
+    toast(`Sold ${shares} ${ticker} @ $${price.toFixed(2)}`, 'ok');
+  }
+
+  document.getElementById('shares-in').value = '';
+  saveState();
+  renderAll();
+}
+
+// ─── ALLOWANCE ───────────────────────────────────────────────────────────────
+function depositAllowance() {
+  const amt = parseFloat(document.getElementById('allowance-amt').value);
+  if (!amt || amt <= 0) return toast('Set a valid allowance amount', 'err');
+  state.cash += amt;
+  state.totalDeposited += amt;
+  state.lastDeposit = new Date().toISOString();
+  addHistory('deposit', 'CASH', 0, amt);
+  toast(`+$${amt.toFixed(2)} deposited`, 'ok');
+  saveState();
+  renderAll();
+}
+
+function saveSettings() {
+  state.settings.allowance = parseFloat(document.getElementById('allowance-amt').value) || 300;
+  state.settings.freq = document.getElementById('allowance-freq').value;
+  saveState();
+  renderNextDeposit();
+  toast('Settings saved', 'ok');
+}
+
+function renderNextDeposit() {
+  const freq = state.settings.freq;
+  const now = new Date();
+  let next;
+  if (freq === 'monthly') {
+    next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  } else if (freq === 'weekly') {
+    next = new Date(now); next.setDate(next.getDate() + (7 - next.getDay()));
+  } else {
+    next = new Date(now); next.setDate(next.getDate() + 14);
+  }
+  document.getElementById('next-deposit').textContent = next.toLocaleDateString();
+  document.getElementById('last-deposit').textContent = state.lastDeposit
+    ? new Date(state.lastDeposit).toLocaleDateString()
+    : 'never';
+}
+
+// ─── REFRESH PRICES ──────────────────────────────────────────────────────────
+async function refreshPrices() {
+  const tickers = Object.keys(state.holdings);
+  if (!tickers.length) return toast('No holdings to refresh', 'err');
+  const btn = document.getElementById('refresh-btn');
+  btn.textContent = '⟳';
+  btn.style.animation = 'spin 0.8s linear infinite';
+  for (const t of tickers) {
+    try {
+      const q = await fetchPrice(t);
+      state.prices[t] = q;
+      state.holdings[t].name = q.name;
+    } catch(e) { /* keep old price */ }
+  }
+  btn.style.animation = '';
+  btn.textContent = '⟳';
+  saveState();
+  renderAll();
+  toast('Prices updated', 'ok');
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+function renderAll() {
+  renderHoldings();
+  renderSummary();
+  renderHistory();
+  renderNextDeposit();
+  // sync header
+  const mv = getMarketValue();
+  const total = mv + state.cash;
+  const gl = total - state.totalDeposited;
+  const glPct = state.totalDeposited ? (gl / state.totalDeposited) * 100 : 0;
+  document.getElementById('hdr-total').textContent = '$' + total.toFixed(2);
+  document.getElementById('hdr-cash').textContent  = '$' + state.cash.toFixed(2);
+  const glEl = document.getElementById('hdr-gl');
+  glEl.textContent = (gl >= 0 ? '+' : '') + '$' + gl.toFixed(2) + ' (' + (glPct >= 0 ? '+' : '') + glPct.toFixed(1) + '%)';
+  glEl.className = 'hstat-value ' + (gl >= 0 ? 'pos' : 'neg');
+}
+
+function getMarketValue() {
+  return Object.entries(state.holdings).reduce((sum, [ticker, h]) => {
+    const p = state.prices[ticker];
+    return sum + h.shares * (p ? p.price : h.avgCost);
+  }, 0);
+}
+
+function renderHoldings() {
+  const tbody = document.getElementById('holdings-body');
+  const tickers = Object.keys(state.holdings);
+  if (!tickers.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">No holdings yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = tickers.map(ticker => {
+    const h = state.holdings[ticker];
+    const pd = state.prices[ticker];
+    const price = pd ? pd.price : null;
+    const value = price != null ? h.shares * price : null;
+    const gl = value != null ? value - h.shares * h.avgCost : null;
+    const glPct = gl != null ? (gl / (h.shares * h.avgCost)) * 100 : null;
+    const stale = pd && (Date.now() - pd.ts > 3600000);
+    const priceTxt = price != null ? '$' + price.toFixed(2) : '<span class="stale">—</span>';
+    const valueTxt = value != null ? '$' + value.toFixed(2) : '—';
+    const glTxt = gl != null
+      ? `<span class="${gl >= 0 ? 'pos' : 'neg'}">${gl >= 0 ? '+' : ''}$${gl.toFixed(2)}<br><small>${glPct >= 0 ? '+' : ''}${glPct.toFixed(1)}%</small></span>`
+      : '—';
+    return `<tr>
+      <td><span class="hold-ticker">${ticker}</span><span class="hold-name">${h.name || ''}</span></td>
+      <td>${h.shares.toFixed(3)}</td>
+      <td>$${h.avgCost.toFixed(2)}</td>
+      <td class="${stale ? 'stale' : ''}">${priceTxt}</td>
+      <td>${valueTxt}</td>
+      <td>${glTxt}</td>
+      <td><button class="danger" onclick="sellAll('${ticker}')">Sell All</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function sellAll(ticker) {
+  const h = state.holdings[ticker];
+  if (!h) return;
+  const p = state.prices[ticker];
+  if (!p) return toast('No price data — refresh first', 'err');
+  const total = h.shares * p.price;
+  addHistory('sell', ticker, h.shares, p.price);
+  state.cash += total;
+  delete state.holdings[ticker];
+  toast(`Sold all ${ticker}`, 'ok');
+  saveState();
+  renderAll();
+}
+
+function renderSummary() {
+  const mv = getMarketValue();
+  const total = mv + state.cash;
+  const invested = Object.values(state.holdings).reduce((s, h) => s + h.shares * h.avgCost, 0);
+  const gl = mv - invested;
+  const ret = state.totalDeposited ? ((total - state.totalDeposited) / state.totalDeposited) * 100 : 0;
+
+  document.getElementById('s-market').textContent = '$' + mv.toFixed(2);
+  document.getElementById('s-cash').textContent = '$' + state.cash.toFixed(2);
+  document.getElementById('s-invested').textContent = '$' + invested.toFixed(2);
+  document.getElementById('s-deposited').textContent = '$' + state.totalDeposited.toFixed(2);
+
+  const glEl = document.getElementById('s-gl');
+  glEl.textContent = (gl >= 0 ? '+' : '') + '$' + gl.toFixed(2);
+  glEl.className = 'summary-item-value ' + (gl >= 0 ? 'pos' : 'neg');
+
+  const retEl = document.getElementById('s-return');
+  retEl.textContent = (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%';
+  retEl.className = 'summary-item-value ' + (ret >= 0 ? 'pos' : 'neg');
+
+  const pct = total > 0 ? Math.min(100, (mv / total) * 100) : 0;
+  document.getElementById('alloc-bar').style.width = pct + '%';
+  document.getElementById('alloc-invested-pct').textContent = pct.toFixed(0) + '% invested';
+  document.getElementById('alloc-cash-pct').textContent = (100 - pct).toFixed(0) + '% cash';
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (!state.history.length) {
+    list.innerHTML = '<div class="empty">No transactions yet.</div>';
+    return;
+  }
+  list.innerHTML = [...state.history].reverse().map(tx => {
+    const date = new Date(tx.ts).toLocaleDateString();
+    let detail = '', amt = '';
+    if (tx.action === 'deposit') {
+      detail = 'Cash deposited';
+      amt = '+$' + tx.price.toFixed(2);
+    } else if (tx.action === 'buy') {
+      detail = `${tx.shares.toFixed(3)} ${tx.ticker} @ $${tx.price.toFixed(2)}`;
+      amt = '-$' + (tx.shares * tx.price).toFixed(2);
+    } else {
+      detail = `${tx.shares.toFixed(3)} ${tx.ticker} @ $${tx.price.toFixed(2)}`;
+      amt = '+$' + (tx.shares * tx.price).toFixed(2);
+    }
+    return `<div class="history-item">
+      <span class="badge ${tx.action}">${tx.action}</span>
+      <span class="history-detail">${detail}</span>
+      <span class="history-amt">${amt}</span>
+      <span class="history-date">${date}</span>
+    </div>`;
+  }).join('');
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function addHistory(action, ticker, shares, price) {
+  state.history.push({ action, ticker, shares, price, ts: Date.now() });
+}
+
+function resetAll() {
+  state = defaultState();
+  saveState();
+  renderAll();
+  document.getElementById('allowance-amt').value = 300;
+  document.getElementById('allowance-freq').value = 'monthly';
+  toast('Portfolio reset', 'ok');
+}
+
+let toastTimer;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 3000);
+}
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+document.getElementById('allowance-amt').value = state.settings.allowance;
+document.getElementById('allowance-freq').value = state.settings.freq || 'monthly';
+
+// Auto-deposit check
+(function checkAutoDeposit() {
+  if (!state.lastDeposit) return; // never deposited, let user do it manually
+  const last = new Date(state.lastDeposit);
+  const now = new Date();
+  const freq = state.settings.freq;
+  let due = false;
+  if (freq === 'monthly') {
+    due = now.getMonth() !== last.getMonth() || now.getFullYear() !== last.getFullYear();
+  } else if (freq === 'weekly') {
+    due = (now - last) >= 7 * 86400000;
+  } else {
+    due = (now - last) >= 14 * 86400000;
+  }
+  if (due) {
+    const amt = state.settings.allowance;
+    state.cash += amt;
+    state.totalDeposited += amt;
+    state.lastDeposit = now.toISOString();
+    addHistory('deposit', 'CASH', 0, amt);
+    saveState();
+    toast(`Auto-deposit: +$${amt.toFixed(2)}`, 'ok');
+  }
+})();
+
+renderAll();
+
+// Refresh prices on load if we have holdings
+if (Object.keys(state.holdings).length > 0) {
+  refreshPrices();
+}
+</script>
+</body>
+</html>
